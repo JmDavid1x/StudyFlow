@@ -48,6 +48,14 @@ El asistente le pregunta a Gemini a través de la Edge Function `asistente` (`su
 - **Web:** cada vez que se fusiona algo en `main`, GitHub Actions compila la versión web y la publica en GitHub Pages: https://jmdavid1x.github.io/StudyFlow/
 - **Android:** el mismo flujo arma el APK (abajo).
 
+### AAB firmado (Play Store)
+
+El `.aab` se firma con la llave propia del proyecto (upload key). La llave (`.jks`) y su contraseña **no están en el repo**: los tiene Jose y en GitHub están como secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`.
+
+- En GitHub: al fusionar en `main` (o con **Run workflow**), el job `aab` deja `app-release.aab` en **Actions → Artifacts → `studyflow-aab`**.
+- En un PC con la llave: crear `android/key.properties` (ver la guía oficial https://docs.flutter.dev/deployment/android) y correr `flutter build appbundle --release`.
+- Para instalar un `.aab` en un celular sin Play Store: `bundletool build-apks --bundle=app-release.aab --output=studyflow.apks --mode=universal` y luego `bundletool install-apks --apks=studyflow.apks`.
+
 ### APK para instalar en Android
 
 ```bash
