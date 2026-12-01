@@ -13,6 +13,7 @@ Proyecto final de **Aplicaciones Móviles** · Universidad Icesi · 2026-2.
 
 ## Enlaces
 
+- **Descargar la app (APK y AAB firmado):** https://github.com/JmDavid1x/StudyFlow/releases/latest
 - App web (deploy): https://jmdavid1x.github.io/StudyFlow/
 - Prototipo (play): https://www.figma.com/proto/avphm2BLhDZvOOqLqfxNbJ/StudyFlow?node-id=1-3&starting-point-node-id=1-3
 - Diseño: https://www.figma.com/design/avphm2BLhDZvOOqLqfxNbJ

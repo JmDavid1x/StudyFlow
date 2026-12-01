@@ -124,3 +124,33 @@ jobs:
         with:
           name: studyflow-aab
           path: build/app/outputs/bundle/release/app-release.aab
+
+  # Publica el APK y el AAB firmados en una Release de GitHub: un link público
+  # y fijo para descargar la app (https://github.com/JmDavid1x/StudyFlow/releases/latest).
+  release:
+    needs: [apk, aab]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Nombres claros para los archivos
+        run: |
+          mv dist/studyflow-apk/app-release.apk dist/StudyFlow.apk
+          mv dist/studyflow-aab/app-release.aab dist/StudyFlow.aab
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: StudyFlow 1.0 (build ${{ github.run_number }})
+          make_latest: true
+          body: |
+            App StudyFlow lista para instalar.
+            - **StudyFlow.apk**: se instala directo en Android (permitir "instalar apps de origen desconocido").
+            - **StudyFlow.aab**: Android App Bundle firmado, el formato que se sube a Google Play.
+            Web: https://jmdavid1x.github.io/StudyFlow/
+          files: |
+            dist/StudyFlow.apk
+            dist/StudyFlow.aab
