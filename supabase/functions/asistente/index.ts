@@ -12,9 +12,9 @@
 // consulta). La llave se guarda como secreto GEMINI_API_KEY en Supabase.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const MODELO = "gemini-2.5-flash";
+const MODELOS = ["gemini-2.5-flash", "gemini-2.0-flash"];
 const CONSULTAS_GRATIS = 5;
-const ESPERA_MS = 15_000;
+const ESPERA_MS = 9_000; // por modelo; la app espera hasta 20 s
 const ZONA = "America/Bogota";
 
 const cors = {
@@ -124,29 +124,38 @@ Deno.serve(async (req) => {
       ? `Actividades pendientes del estudiante:\n${pendientes.map(describir).join("\n")}`
       : "El estudiante no tiene actividades pendientes.");
 
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": llave },
-        signal: AbortSignal.timeout(ESPERA_MS),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
-          contents: [{ role: "user", parts: [{ text: `${contexto}\n\nPregunta: ${pregunta}` }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } },
-        }),
-      },
-    );
-    if (!res.ok) return json({ error: "ia_fallo", status: res.status }, 502);
-    const datos = await res.json();
-    const respuesta = (datos?.candidates?.[0]?.content?.parts ?? [])
-      .map((p: { text?: string }) => p.text ?? "")
-      .join("")
-      .trim();
-    if (!respuesta) return json({ error: "ia_vacia" }, 502);
-    return json({ respuesta });
-  } catch {
-    return json({ error: "ia_no_responde" }, 504);
+  // Se prueba con el modelo principal y, si Google lo rechaza (modelo no
+  // disponible para esa llave, cuota, etc.), con uno de respaldo.
+  for (const modelo of MODELOS) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": llave },
+          signal: AbortSignal.timeout(ESPERA_MS),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
+            contents: [{ role: "user", parts: [{ text: `${contexto}\n\nPregunta: ${pregunta}` }] }],
+            generationConfig: { temperature: 0.4, maxOutputTokens: 600 },
+          }),
+        },
+      );
+      if (!res.ok) {
+        // Queda en Supabase → Edge Functions → asistente → Logs.
+        console.error(`Gemini ${modelo} respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+        continue;
+      }
+      const datos = await res.json();
+      const respuesta = (datos?.candidates?.[0]?.content?.parts ?? [])
+        .map((p: { text?: string }) => p.text ?? "")
+        .join("")
+        .trim();
+      if (respuesta) return json({ respuesta, modelo });
+      console.error(`Gemini ${modelo} respondió vacío`);
+    } catch (e) {
+      console.error(`Gemini ${modelo} no respondió: ${e}`);
+    }
   }
+  return json({ error: "ia_fallo" }, 502);
 });
