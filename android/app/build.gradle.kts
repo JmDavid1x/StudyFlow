@@ -1,7 +1,19 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Llave de firma (upload key) para el .aab de Play Store. Vive en
+// android/key.properties + el .jks, que NUNCA se suben al repo (.gitignore).
+// En GitHub Actions se crean a partir de los secretos del repositorio.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -25,12 +37,24 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String?
+            keyPassword = keystoreProperties["keyPassword"] as String?
+            storeFile = keystoreProperties["storeFile"]?.let { file(it as String) }
+            storePassword = keystoreProperties["storePassword"] as String?
+        }
+    }
+
     buildTypes {
         release {
-            // Para la entrega del curso el APK se firma con la llave de debug
-            // (se instala directo, sin Play Store). Para publicar habría que
-            // crear una llave propia (keystore) y configurarla aquí.
-            signingConfig = signingConfigs.getByName("debug")
+            // Con key.properties se firma con la llave propia (aab para Play Store);
+            // sin ella (por ejemplo, un compañero sin la llave) cae a la de debug.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
